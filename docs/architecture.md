@@ -62,6 +62,7 @@ Tables:
 | `_route` of the current request | `channel` | `url` |
 |---|---|---|
 | `mautic_email_tracker` | `open` | `NULL` |
+| `mautic_email_webview` | `webview` | `NULL` |
 | `mautic_url_redirect`, `mautic_page_redirect` | `click` | `RedirectModel::getRedirectById(redirectId)->getUrl()`, null-safe |
 | anything else, or no request | `NULL` | `NULL` |
 
@@ -74,7 +75,12 @@ The request attributes are the only upgrade-safe source.
 - Hits that core rejects before `isHitByBot()` runs are not recorded. The table is "hits BotFilter
   classified", not "all bot traffic"; the list page shows a permanent note saying so.
 - Core metrics are still cleaned: a classified hit returns `true` exactly as before capture existed.
-- No deduplication on the hot path. Aggregation happens in the admin and widget queries.
+- One row per hit per request. Core runs `isHitByBot()` twice for a tracked-link click: in
+  `ContactRequestHelper::getContactFromQuery()` and again in `PageModel::hitPage()`. The decorator
+  remembers each decision for the current request (a `WeakMap` keyed by the `Request`, then by stat
+  and IP) and returns it for the repeat call without re-querying or capturing again. Calls with no
+  request (CLI, async consumers) are not deduplicated. Before 1.10.3 most clicks were recorded twice.
+- Aggregation happens in the admin and widget queries.
 
 **Exception isolation on the tracking path**
 

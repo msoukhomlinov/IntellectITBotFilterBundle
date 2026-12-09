@@ -52,6 +52,7 @@ BOTFILTER_TEST_IP_IDS=11,12,13 \
 | Script | Database | Covers |
 |---|---|---|
 | `LogicTest.php` | No | `RecountBotStatsCommand` algorithms |
+| `DecoratorTest.php` | No | `VelocityBotRatioHelper` per-request deduplication and channel labels |
 | `ConfigProviderTest.php` | No | `ConfigProvider` settings reader |
 | `HoneypotInjectionTest.php` | No | Honeypot link injection |
 | `HitEncodingTest.php` | Optional | `Utf8Sanitiser` and `HitEncodingSubscriber` |
@@ -69,6 +70,17 @@ Pure logic, no database. Exercises the `RecountBotStatsCommand` algorithms
 Expected: `16 passed, 0 failed`. Covers sliding-window boundaries (strict `< window`),
 distinct-IP counting, late clusters, and `open_details` pruning (duplicate timestamps,
 overcounts, empty blob, unparseable blob skipped).
+
+### DecoratorTest.php
+
+Pure logic, no database. Builds `VelocityBotRatioHelper` with test doubles for every dependency
+and loads the plugin classes from the checkout the script sits in.
+
+Expected: `19 passed, 0 failed`. Covers one capture when the same click is evaluated twice in a
+request, reuse of both bot and not-bot answers without extra queries, no deduplication across
+requests, across different stats or IPs, or without a request, and the `open`, `click` and
+`webview` channel labels, and that a missing `RequestStack` (stale container) falls back to core
+detection without throwing.
 
 ### ConfigProviderTest.php
 
