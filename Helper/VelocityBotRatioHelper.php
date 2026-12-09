@@ -67,7 +67,8 @@ class VelocityBotRatioHelper extends BotRatioHelper
 
         // Same hit evaluated again in the same request: return the first answer without
         // re-running detection or capturing a second row. No request (CLI, async consumer)
-        // means no shared scope, so every call is evaluated as before.
+        // means no shared scope, so every call is evaluated as before. $requestStack is
+        // non-null here: the rebuild-window guard above returns core detection when it is null.
         $request = $this->requestStack->getCurrentRequest();
         $key     = null !== $request ? $this->decisionKey($emailStat, $ipAddress) : null;
         if (null !== $key) {

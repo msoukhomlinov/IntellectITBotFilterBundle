@@ -76,10 +76,11 @@ overcounts, empty blob, unparseable blob skipped).
 Pure logic, no database. Builds `VelocityBotRatioHelper` with test doubles for every dependency
 and loads the plugin classes from the checkout the script sits in.
 
-Expected: `16 passed, 0 failed`. Covers one capture when the same click is evaluated twice in a
+Expected: `19 passed, 0 failed`. Covers one capture when the same click is evaluated twice in a
 request, reuse of both bot and not-bot answers without extra queries, no deduplication across
 requests, across different stats or IPs, or without a request, and the `open`, `click` and
-`webview` channel labels.
+`webview` channel labels, and that a missing `RequestStack` (stale container) falls back to core
+detection without throwing.
 
 ### ConfigProviderTest.php
 

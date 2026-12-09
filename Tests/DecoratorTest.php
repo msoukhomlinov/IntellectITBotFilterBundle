@@ -195,5 +195,17 @@ $helper->isHitByBot(makeStat(1008), $now, $ip, 'UA');
 check('open pixel: channel is open', $recorder->rows[0]['channel'] ?? null, 'open');
 $stack->pop();
 
+// ---- 8. Stale container (no RequestStack): core detection only, never throws -----------
+reset_doubles();
+$stale = new VelocityBotRatioHelper($inner, $conn, null, $redirects, $recorder, $config);
+try {
+    $got = $stale->isHitByBot(makeStat(1009), $now, $ip, 'UA');
+} catch (\Throwable $e) {
+    $got = get_class($e).': '.$e->getMessage();
+}
+check('no RequestStack: returns core answer without throwing', $got, false);
+check('no RequestStack: core detection ran', $inner->calls, 1);
+check('no RequestStack: no burst queries, nothing recorded', [$conn->queries, count($recorder->rows)], [0, 0]);
+
 printf("\n%d passed, %d failed\n", $pass, $fail);
 exit($fail > 0 ? 1 : 0);
