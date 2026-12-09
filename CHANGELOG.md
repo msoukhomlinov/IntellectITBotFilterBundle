@@ -4,6 +4,23 @@ All notable changes to this plugin are documented here. Format follows
 [Keep a Changelog](https://keepachangelog.com/); this project adheres to
 [Semantic Versioning](https://semver.org/).
 
+## [1.10.3] — 2026-12-09
+
+### Fixed
+
+- **Tracked-link clicks recorded twice.** Core calls `BotRatioHelper::isHitByBot()` twice for one
+  click: from `ContactRequestHelper::getContactFromQuery()` and from `PageModel::hitPage()`. The
+  decorator captured a row on each call, so most click-burst rows were duplicates and the list,
+  drill-down and widget counts for clicks were roughly doubled. The decorator now remembers each
+  decision for the current request and returns it for the repeat call without running the burst
+  queries or capturing again. Existing duplicate rows are not removed by the upgrade.
+- **"View in browser" hits had no channel.** Hits on the `mautic_email_webview` route are now
+  recorded with `channel = webview` instead of `NULL`.
+
+### Added
+
+- `Tests/DecoratorTest.php`: database-free checks for the two fixes above.
+
 ## [1.10.2] — 2026-09-14
 
 ### Fixed

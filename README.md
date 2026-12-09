@@ -127,12 +127,12 @@ If a query fails, the check counts as "no burst". If the recorder fails, the err
 
 ### What is recorded
 
-Each classified hit adds one row to `botfilter_blocked_hits`:
+Each classified hit adds one row to `botfilter_blocked_hits`. When core checks the same hit more than once in a request (it does for every tracked-link click), only the first check is recorded.
 
 | Column | Content |
 |---|---|
 | `reason` | `core-3signal`, `burst-click`, `burst-open` or `honeypot` |
-| `channel` | `open` (route `mautic_email_tracker`), `click` (routes `mautic_url_redirect` or `mautic_page_redirect`), otherwise `NULL`. Also `NULL` when the hit is processed outside an HTTP request. |
+| `channel` | `open` (route `mautic_email_tracker`), `webview` (route `mautic_email_webview`, the "view in browser" link), `click` (routes `mautic_url_redirect` or `mautic_page_redirect`), otherwise `NULL`. Also `NULL` when the hit is processed outside an HTTP request. |
 | `email_id`, `lead_id`, `stat_id`, `tracking_hash` | From the email stat |
 | `email_domain` | Domain of the stat's email address, or of the contact's email if the stat has none |
 | `ip`, `user_agent` | Request IP, and user agent cut to 255 bytes |

@@ -11,10 +11,24 @@ use Mautic\EmailBundle\Entity\Stat;
 use Mautic\EmailBundle\Helper\BotRatioHelper;
 use Mautic\PageBundle\Model\RedirectModel;
 use MauticPlugin\IntellectITBotFilterBundle\Helper\ConfigProvider;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 
 class VelocityBotRatioHelper extends BotRatioHelper
 {
+    /**
+     * Decisions already made in a request, keyed by the Request object, then by stat + IP.
+     *
+     * Core evaluates a tracked-link click twice in one request: once in
+     * ContactRequestHelper::getContactFromQuery() and again in PageModel::hitPage(). Without
+     * this, each click was captured twice and ran the burst queries twice. A WeakMap keyed by
+     * the Request drops a request's entries as soon as the request is gone, so long-running
+     * workers do not accumulate state.
+     *
+     * @var \WeakMap<Request, array<string, bool>>|null
+     */
+    private ?\WeakMap $decisions = null;
+
     // All deps are nullable with null defaults so that during a DI container rebuild
     // window (cache:clear, before the compiled container regenerates) a stale container
     // calling the new ctor signature with fewer args degrades gracefully instead of
@@ -51,6 +65,46 @@ class VelocityBotRatioHelper extends BotRatioHelper
             return $this->inner->isHitByBot($emailStat, $emailHitDateTime, $ipAddress, $userAgent);
         }
 
+        // Same hit evaluated again in the same request: return the first answer without
+        // re-running detection or capturing a second row. No request (CLI, async consumer)
+        // means no shared scope, so every call is evaluated as before.
+        $request = $this->requestStack->getCurrentRequest();
+        $key     = null !== $request ? $this->decisionKey($emailStat, $ipAddress) : null;
+        if (null !== $key) {
+            $this->decisions ??= new \WeakMap();
+            $made = $this->decisions[$request] ?? [];
+            if (array_key_exists($key, $made)) {
+                return $made[$key];
+            }
+        }
+
+        $isBot = $this->evaluate($emailStat, $emailHitDateTime, $ipAddress, $userAgent);
+
+        if (null !== $key) {
+            $made       = $this->decisions[$request] ?? [];
+            $made[$key] = $isBot;
+            $this->decisions[$request] = $made;
+        }
+
+        return $isBot;
+    }
+
+    /**
+     * Identity of one hit within a request: which email send, from which IP. Null when the
+     * stat has neither an id nor a tracking hash, in which case the call is not deduplicated.
+     */
+    private function decisionKey(Stat $emailStat, IpAddress $ipAddress): ?string
+    {
+        $stat = $emailStat->getId() ?? $emailStat->getTrackingHash();
+        if (null === $stat || '' === (string) $stat) {
+            return null;
+        }
+
+        return $stat.'|'.(string) $ipAddress->getIpAddress();
+    }
+
+    private function evaluate(Stat $emailStat, \DateTimeInterface $emailHitDateTime, IpAddress $ipAddress, string $userAgent): bool
+    {
         if ($this->inner->isHitByBot($emailStat, $emailHitDateTime, $ipAddress, $userAgent)) {
             $this->capture($emailStat, $ipAddress, $userAgent, $emailHitDateTime, 'core-3signal', null);
 
@@ -204,6 +258,10 @@ class VelocityBotRatioHelper extends BotRatioHelper
         $route = $request->attributes->get('_route');
         if ('mautic_email_tracker' === $route) {
             return ['open', null];
+        }
+        // "View in browser" link: core records it as an email read and runs bot detection on it.
+        if ('mautic_email_webview' === $route) {
+            return ['webview', null];
         }
         if (in_array($route, ['mautic_url_redirect', 'mautic_page_redirect'], true)) {
             $url        = null;
